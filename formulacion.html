@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ionic Matchmaker: Peróxidos y Estequiometría ✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400;700&display=swap');
+
+        :root {
+            --bg-dark: #0f172a;
+            --cation-blue: #38bdf8;
+            --anion-red: #f87171;
+            --neutral-green: #22c55e;
+            --ai-gold: #fbbf24;
+            --warn-orange: #fb923c;
+            --peroxide-purple: #a855f7;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--bg-dark);
+            color: white;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+
+        #app-container {
+            display: grid;
+            grid-template-columns: 300px 1fr 300px;
+            height: 100vh;
+        }
+
+        .inventory { background: #1e293b; padding: 1.2rem; overflow-y: auto; border: 1px solid #334155; }
+
+        .ion-card {
+            background: #334155; padding: 0.75rem; margin-bottom: 0.5rem;
+            border-radius: 0.5rem; cursor: pointer; transition: 0.2s;
+            display: flex; justify-content: space-between; align-items: center;
+            border: 2px solid transparent;
+        }
+
+        .ion-card:hover { background: #475569; transform: scale(1.02); }
+        .ion-card.selected-cat { border-color: var(--cation-blue); background: rgba(56, 189, 248, 0.1); }
+        .ion-card.selected-ani { border-color: var(--anion-red); background: rgba(248, 113, 113, 0.1); }
+        .ion-card.peroxide { border-color: var(--peroxide-purple); }
+
+        .reaction-chamber {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            position: relative;
+        }
+
+        .slot {
+            width: 180px; height: 180px; border: 3px dashed #475569;
+            border-radius: 1rem; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; margin: 1rem;
+        }
+
+        .slot.active-cat { border-color: var(--cation-blue); border-style: solid; }
+        .slot.active-ani { border-color: var(--anion-red); border-style: solid; }
+        .slot.peroxide-active { border-color: var(--peroxide-purple); }
+
+        .total-display {
+            font-size: 2.5rem; font-weight: bold; margin: 1rem;
+            padding: 0.5rem 2rem; border-radius: 1rem;
+            background: rgba(0,0,0,0.3); border: 1px solid #334155;
+            transition: all 0.3s;
+        }
+
+        #quiz-overlay {
+            position: absolute; inset: 0; background: rgba(15, 23, 42, 0.98);
+            display: none; flex-direction: column; align-items: center;
+            justify-content: center; z-index: 1000; padding: 2rem;
+        }
+
+        .quiz-option {
+            background: #334155; width: 100%; max-width: 400px;
+            padding: 1rem; margin: 0.4rem; border-radius: 0.5rem;
+            border: 1px solid #475569; cursor: pointer; text-align: center;
+            font-weight: bold;
+        }
+        .quiz-option:hover { border-color: var(--ai-gold); background: #475569; }
+
+        .ai-panel { background: #1e293b; padding: 1.5rem; display: flex; flex-direction: column; border-left: 4px solid var(--ai-gold); }
+        #ai-log { flex-grow: 1; background: #0f172a; border-radius: 0.5rem; padding: 1rem; font-size: 0.85rem; border: 1px solid var(--ai-gold); overflow-y: auto; line-height: 1.4; }
+
+        .loader { border: 2px solid #f3f3f3; border-top: 2px solid var(--ai-gold); border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: inline-block; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .badge-special { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: var(--peroxide-purple); color: white; margin-left: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <!-- Listado Cationes -->
+    <div class="inventory">
+        <h3 class="font-orbitron text-cation-blue mb-4 border-b border-cation-blue pb-2 text-xs uppercase font-bold">Cationes (+)</h3>
+        <div id="cation-list"></div>
+    </div>
+
+    <!-- Zona Central -->
+    <div class="reaction-chamber">
+        <div id="mission-toast" class="absolute top-4 bg-ai-gold text-black px-4 py-1 rounded-full font-bold text-xs uppercase shadow-lg">
+            SINTETIZA UNIDADES DE FÓRMULA
+        </div>
+
+        <div id="quiz-overlay">
+            <h2 class="text-ai-gold font-orbitron text-xl mb-2">VALIDACIÓN DE NOMENCLATURA</h2>
+            <div id="quiz-formula" class="text-3xl font-bold mb-6 bg-slate-800 px-6 py-2 rounded">?</div>
+            <p class="text-sm text-slate-400 mb-4">Solo una opción es correcta para esta estequiometría:</p>
+            <div id="quiz-options" class="flex flex-col w-full items-center"></div>
+        </div>
+
+        <div class="flex items-center">
+            <div class="flex flex-col items-center">
+                <div class="flex gap-3 mb-3">
+                    <button class="bg-slate-700 w-8 h-8 rounded-full font-bold hover:bg-slate-600" onclick="game.adjust('cat', -1)">-</button>
+                    <span id="cat-count" class="font-orbitron text-2xl">1</span>
+                    <button class="bg-slate-700 w-8 h-8 rounded-full font-bold hover:bg-slate-600" onclick="game.adjust('cat', 1)">+</button>
+                </div>
+                <div id="slot-cation" class="slot"></div>
+            </div>
+            <div class="text-4xl font-bold mx-4 text-slate-600">+</div>
+            <div class="flex flex-col items-center">
+                <div class="flex gap-3 mb-3">
+                    <button class="bg-slate-700 w-8 h-8 rounded-full font-bold hover:bg-slate-600" onclick="game.adjust('ani', -1)">-</button>
+                    <span id="ani-count" class="font-orbitron text-2xl">1</span>
+                    <button class="bg-slate-700 w-8 h-8 rounded-full font-bold hover:bg-slate-600" onclick="game.adjust('ani', 1)">+</button>
+                </div>
+                <div id="slot-anion" class="slot"></div>
+            </div>
+        </div>
+
+        <div id="charge-total" class="total-display text-slate-500">∑ Q = ?</div>
+        <div id="logic-warn" class="text-warn-orange font-bold text-xs h-6 text-center"></div>
+        
+        <button id="synthesis-btn" class="bg-neutral-green text-white px-12 py-3 rounded-lg font-bold shadow-xl transition disabled:opacity-30 hover:scale-105" onclick="game.startQuiz()" disabled>
+            NOMBRAR COMPUESTO
+        </button>
+    </div>
+
+    <!-- Listado Aniones -->
+    <div class="inventory">
+        <h3 class="font-orbitron text-anion-red mb-4 border-b border-anion-red pb-2 text-xs uppercase font-bold">Aniones (-)</h3>
+        <div id="anion-list"></div>
+    </div>
+
+    <!-- Panel AI -->
+    <div class="ai-panel">
+        <h3 class="font-orbitron text-ai-gold text-sm mb-4 uppercase">✨ Tutor de Sales</h3>
+        <div id="ai-log">Selecciona un anión y un catión. Recuerda que los peróxidos tienen una unidad [O₂]²⁻ que no se debe fragmentar.</div>
+        <button class="bg-transparent border border-ai-gold text-ai-gold mt-4 py-2 rounded text-xs font-bold hover:bg-ai-gold hover:text-black transition" onclick="game.getNewMission()">NUEVA MISIÓN AI</button>
+    </div>
+</div>
+
+<script>
+    const apiKey = ""; 
+
+    const CATIONS = [
+        { symbol: 'Na', charge: 1, name: 'Sodio' },
+        { symbol: 'Li', charge: 1, name: 'Litio' },
+        { symbol: 'Ca', charge: 2, name: 'Calcio' },
+        { symbol: 'Ba', charge: 2, name: 'Bario' },
+        { symbol: 'Al', charge: 3, name: 'Aluminio' },
+        { symbol: 'Fe', charge: 3, name: 'Hierro (III)' }
+    ];
+
+    const ANIONS = [
+        { symbol: 'Cl', charge: -1, name: 'Cloruro' },
+        { symbol: 'O', charge: -2, name: 'Óxido' },
+        { symbol: 'O2', charge: -2, name: 'Peróxido', isPeroxide: true },
+        { symbol: 'SO4', charge: -2, name: 'Sulfato' },
+        { symbol: 'NO3', charge: -1, name: 'Nitrato' },
+        { symbol: 'PO4', charge: -3, name: 'Fosfato' }
+    ];
+
+    class IonicMatchmaker {
+        constructor() {
+            this.selectedCat = null; this.selectedAni = null;
+            this.catCount = 1; this.aniCount = 1;
+            this.isAIBusy = false; this.correctName = "";
+            this.init();
+        }
+
+        gcd(a, b) { return b === 0 ? a : this.gcd(b, a % b); }
+
+        init() {
+            const catList = document.getElementById('cation-list');
+            const aniList = document.getElementById('anion-list');
+            CATIONS.forEach((c, i) => {
+                const el = document.createElement('div');
+                el.className = 'ion-card'; el.id = `cat-${i}`;
+                el.innerHTML = `<span>${c.symbol}<sup>+${c.charge}</sup></span> <span class="text-[10px] opacity-60">${c.name}</span>`;
+                el.onclick = () => this.selectIon('cat', i);
+                catList.appendChild(el);
+            });
+            ANIONS.forEach((a, i) => {
+                const el = document.createElement('div');
+                el.className = 'ion-card' + (a.isPeroxide ? ' peroxide' : ''); 
+                el.id = `ani-${i}`;
+                let label = a.isPeroxide ? `O<sub>2</sub><sup>2-</sup> <span class="badge-special">PER</span>` : `${a.symbol}<sup>${a.charge}</sup>`;
+                el.innerHTML = `<span>${label}</span> <span class="text-[10px] opacity-60">${a.name}</span>`;
+                el.onclick = () => this.selectIon('ani', i);
+                aniList.appendChild(el);
+            });
+            this.updateUI();
+        }
+
+        selectIon(type, idx) {
+            if(this.isAIBusy) return;
+            if(type === 'cat') {
+                this.selectedCat = CATIONS[idx];
+                document.querySelectorAll('#cation-list .ion-card').forEach(el => el.classList.remove('selected-cat'));
+                document.getElementById(`cat-${idx}`).classList.add('selected-cat');
+            } else {
+                this.selectedAni = ANIONS[idx];
+                document.querySelectorAll('#anion-list .ion-card').forEach(el => el.classList.remove('selected-ani'));
+                document.getElementById(`ani-${idx}`).classList.add('selected-ani');
+            }
+            this.updateUI();
+        }
+
+        adjust(type, val) {
+            if(this.isAIBusy) return;
+            if(type === 'cat') this.catCount = Math.max(1, this.catCount + val);
+            else this.aniCount = Math.max(1, this.aniCount + val);
+            this.updateUI();
+        }
+
+        updateUI() {
+            const slotCat = document.getElementById('slot-cation');
+            const slotAni = document.getElementById('slot-anion');
+            const chargeDisplay = document.getElementById('charge-total');
+            const warnDisplay = document.getElementById('logic-warn');
+            const synthBtn = document.getElementById('synthesis-btn');
+
+            document.getElementById('cat-count').innerText = this.catCount;
+            document.getElementById('ani-count').innerText = this.aniCount;
+
+            if(this.selectedCat) slotCat.innerHTML = `<div class="text-6xl font-bold text-cation-blue">${this.selectedCat.symbol}</div>`;
+            if(this.selectedAni) {
+                let sym = this.selectedAni.isPeroxide ? 'O<sub>2</sub>' : this.selectedAni.symbol;
+                slotAni.innerHTML = `<div class="text-6xl font-bold ${this.selectedAni.isPeroxide ? 'text-peroxide-purple' : 'text-anion-red'}">${sym}</div>`;
+                slotAni.classList.toggle('peroxide-active', this.selectedAni.isPeroxide);
+            }
+
+            warnDisplay.innerText = "";
+            if(this.selectedCat && this.selectedAni) {
+                const total = (this.selectedCat.charge * this.catCount) + (this.selectedAni.charge * this.aniCount);
+                const commonDiv = this.gcd(this.catCount, this.aniCount);
+                
+                chargeDisplay.innerText = `∑ Q = ${total}`;
+                
+                if(total === 0) {
+                    if(commonDiv > 1) {
+                        chargeDisplay.className = "total-display text-warn-orange border-warn-orange bg-warn-orange/10";
+                        warnDisplay.innerText = "⚠️ SIMPLIFICA LA FÓRMULA (Mínima proporción)";
+                        synthBtn.disabled = true;
+                    } else {
+                        chargeDisplay.className = "total-display text-neutral-green border-neutral-green bg-neutral-green/10";
+                        synthBtn.disabled = false;
+                    }
+                } else {
+                    chargeDisplay.className = "total-display text-slate-500 border-slate-700 bg-black/40";
+                    synthBtn.disabled = true;
+                }
+            }
+        }
+
+        getFormula() {
+            let catStr = `${this.selectedCat.symbol}${this.catCount > 1 ? `<sub>${this.catCount}</sub>` : ''}`;
+            let aniPart = this.selectedAni.isPeroxide ? 'O<sub>2</sub>' : this.selectedAni.symbol;
+            let isPoly = this.selectedAni.symbol.length > 2 || /[A-Z].*[A-Z]/.test(this.selectedAni.symbol);
+            
+            let aniStr = (this.aniCount > 1 && (isPoly || this.selectedAni.isPeroxide)) 
+                ? `(${aniPart})<sub>${this.aniCount}</sub>` 
+                : `${aniPart}${this.aniCount > 1 ? `<sub>${this.aniCount}</sub>` : ''}`;
+            
+            // Caso especial estético para peróxidos: Na2O2 en lugar de Na2(O2)
+            if(this.selectedAni.isPeroxide && this.aniCount === 1) aniStr = `O<sub>2</sub>`;
+
+            return catStr + aniStr;
+        }
+
+        async startQuiz() {
+            this.isAIBusy = true;
+            document.getElementById('quiz-overlay').style.display = 'flex';
+            document.getElementById('quiz-formula').innerHTML = this.getFormula();
+            document.getElementById('quiz-options').innerHTML = '<div class="py-4"><span class="loader"></span></div>';
+
+            const cleanFormula = this.getFormula().replace(/<sub>/g, '').replace(/<\/sub>/g, '').replace(/\(/g, '').replace(/\)/g, '');
+            const prompt = `Actúa como examinador de química inorgánica. Para la especie iónica ${this.selectedCat.name} + ${this.selectedAni.name} (Fórmula: ${cleanFormula}), genera:
+            1. El nombre correcto siguiendo normas IUPAC (Tradicional o Stock).
+            2. Tres nombres incorrectos que suenen a química pero sean errores comunes (ej: confundir óxido con peróxido, o mal uso de valencias).
+            Especial: Si es un peróxido, asegúrate de que el nombre correcto incluya la palabra "Peróxido".
+            Responde en JSON: {"correct": "nombre", "distractors": ["d1", "d2", "d3"]}`;
+
+            try {
+                const response = await this.callGeminiJSON(prompt);
+                this.correctName = response.correct;
+                const options = [response.correct, ...response.distractors].sort(() => Math.random() - 0.5);
+                
+                document.getElementById('quiz-options').innerHTML = '';
+                options.forEach(opt => {
+                    const btn = document.createElement('div');
+                    btn.className = 'quiz-option'; btn.innerText = opt;
+                    btn.onclick = () => this.checkAnswer(opt);
+                    document.getElementById('quiz-options').appendChild(btn);
+                });
+            } catch (e) { this.closeQuiz(); } finally { this.isAIBusy = false; }
+        }
+
+        checkAnswer(selected) {
+            const log = document.getElementById('ai-log');
+            if(selected === this.correctName) {
+                log.innerHTML = `<div class="text-neutral-green font-bold border-b border-neutral-green/30 pb-2 mb-2">SÍNTESIS EXITOSA</div>
+                                 <p class="text-white">Has identificado correctamente al <b>${this.correctName}</b>.</p>
+                                 <p class="text-xs text-slate-400 mt-2">Esta es la proporción mínima estable para la red iónica.</p>`;
+                this.closeQuiz(); this.getNewMission();
+            } else {
+                log.innerHTML = `<div class="text-danger font-bold border-b border-danger/30 pb-2 mb-2">ERROR DE NOMENCLATURA</div>
+                                 <p>El nombre "${selected}" no corresponde a la unidad de fórmula balanceada. Revisa los estados de oxidación.</p>`;
+                this.closeQuiz();
+            }
+        }
+
+        closeQuiz() { document.getElementById('quiz-overlay').style.display = 'none'; }
+
+        async getNewMission() {
+            const toast = document.getElementById('mission-toast');
+            toast.innerText = "GENERANDO RETO...";
+            const prompt = "Genera el nombre de una sal común para que el alumno la forme (ej: Peróxido de Sodio, Nitrato de Calcio). Sé breve, máximo 3 palabras.";
+            try {
+                const mission = await this.callGemini(prompt);
+                toast.innerText = `MISIÓN: FORMA ${mission.toUpperCase()}`;
+            } catch(e) {}
+        }
+
+        async callGeminiJSON(prompt) {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ 
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: { responseMimeType: "application/json" }
+                })
+            });
+            const data = await response.json();
+            return JSON.parse(data.candidates[0].content.parts[0].text);
+        }
+
+        async callGemini(prompt) {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            const data = await response.json();
+            return data.candidates[0].content.parts[0].text;
+        }
+    }
+    const game = new IonicMatchmaker();
+</script>
+</body>
+</html>
